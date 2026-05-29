@@ -29,7 +29,6 @@
 
 #include "hardware/gpio.h"
 #include "hardware/uart.h"
-#include "hardware/irq.h"
 
 #include "bsp/board_api.h"
 #include "tusb.h"
@@ -68,19 +67,7 @@ static uint32_t blink_interval_ms = BLINK_NOT_MOUNTED;
 
 void led_blinking_task(void);
 void hid_task(void);
-
-
-// RX interrupt handler
-void on_uart_rx() {
-    while (uart_is_readable(UART_ID)) {
-        uint8_t ch = uart_getc(UART_ID);
-        // Can we send it back?
-        if (uart_is_writable(UART_ID)) {
-            // Change it slightly first!
-        }
-    }
-}
-
+void uart_task(void);
 
 
 
@@ -96,13 +83,6 @@ int main(void)
   int __unused actual = uart_set_baudrate(UART_ID, BAUD_RATE);
   uart_set_hw_flow(UART_ID, false, false);
   uart_set_format(UART_ID, DATA_BITS, STOP_BITS, PARITY);
-  int UART_IRQ = UART_ID == uart0 ? UART0_IRQ : UART1_IRQ;
-
-  uart_set_fifo_enabled(UART_ID, false);
-  irq_set_exclusive_handler(UART_IRQ, on_uart_rx);
-  irq_set_enabled(UART_IRQ, true);
-
-  uart_set_irq_enables(UART_ID, true, false);
 
 
   // init device stack on configured roothub port
@@ -117,6 +97,7 @@ int main(void)
     tud_task(); // tinyusb device task
     led_blinking_task();
 
+    uart_task();
     hid_task();
   }
 }
@@ -352,3 +333,22 @@ void led_blinking_task(void)
   board_led_write(led_state);
   led_state = 1 - led_state; // toggle
 }
+
+
+void uart_task(void)
+{
+	static char line[1024];
+	static unsigned line_len = 0;
+
+	if (!uart_is_readable(UART_ID))
+		return;
+
+	char c = uart_getc(UART_ID);
+
+	line[line_len++] = c;
+	if (line_len == sizeof(line)) {
+		line_len = 0;
+	}
+}
+
+
