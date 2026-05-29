@@ -335,6 +335,14 @@ void led_blinking_task(void)
 }
 
 
+//--------------------------------------------------------------------+
+// UART TASK
+//--------------------------------------------------------------------+
+static void process_line(char *line, unsigned line_len)
+{
+}
+
+
 void uart_task(void)
 {
 	static char line[1024];
@@ -345,7 +353,15 @@ void uart_task(void)
 
 	char c = uart_getc(UART_ID);
 
-	line[line_len++] = c;
+	if (c == '\r' || c == '\n') {
+		if (line_len) {
+			line[line_len] = 0;
+			process_line(line, line_len);
+			line_len = 0;
+		}
+	}
+	else
+		line[line_len++] = c;
 	if (line_len == sizeof(line)) {
 		line_len = 0;
 	}
