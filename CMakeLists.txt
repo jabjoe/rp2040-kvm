@@ -31,6 +31,8 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
         PICO_STDIO_USB_RESET_RESET_TO_FLASH_DELAY_MS=100
 )
 
+target_compile_options(kvm PUBLIC -Wall -Wextra -Werror)
+
 pico_enable_stdio_usb(${PROJECT_NAME} 1)
 pico_enable_stdio_uart(${PROJECT_NAME} 0)
 

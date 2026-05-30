@@ -130,6 +130,7 @@ void tud_umount_cb(void)
 // Within 7ms, device must draw an average of current less than 2.5 mA from bus
 void tud_suspend_cb(bool remote_wakeup_en)
 {
+	(void)remote_wakeup_en;
 	board_led_write(false);
 }
 
@@ -145,6 +146,7 @@ void tud_resume_cb(void)
 void tud_hid_report_complete_cb(uint8_t instance, uint8_t const* report, uint16_t len)
 {
 	(void) instance;
+	(void) report;
 	(void) len;
 }
 
@@ -153,7 +155,6 @@ void tud_hid_report_complete_cb(uint8_t instance, uint8_t const* report, uint16_
 // Return zero will cause the stack to STALL request
 uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type, uint8_t* buffer, uint16_t reqlen)
 {
-	// TODO not Implemented
 	(void) instance;
 	(void) report_id;
 	(void) report_type;
@@ -168,6 +169,10 @@ uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_t
 void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type, uint8_t const* buffer, uint16_t bufsize)
 {
 	(void) instance;
+	(void) report_id;
+	(void) report_type;
+	(void) buffer;
+	(void) bufsize;
 }
 
 
@@ -176,13 +181,15 @@ static bool process_keyboard(char *line, unsigned line_len)
 	uint8_t modifier;
 	uint8_t keycode[6];
 
+	(void)line_len;
+
 	int r = sscanf(line, "k %"PRIu8" %"PRIu8" %"PRIu8" %"PRIu8
 	                               " %"PRIu8" %"PRIu8" %"PRIu8,
 	               &modifier,
 	               &keycode[0],&keycode[1],&keycode[2],
 	               &keycode[3],&keycode[4],&keycode[5]);
 	if (r != 7) {
-		printf("Invalid keyboard line, sscanf %d != 7\n");
+		printf("Invalid keyboard line, sscanf %d != 7\n", r);
 		return false;
 	}
 
@@ -201,10 +208,12 @@ static bool process_mouse(char *line, unsigned line_len)
 	uint8_t vert;
 	uint8_t hoz;
 
+	(void)line_len;
+
 	int r = sscanf(line, "m %"PRIu8" %"PRId16" %"PRId16" %"PRId8" %"PRId8,
 	               &btns, &x, &y, &vert, &hoz);
 	if (r != 5) {
-		printf("Invalid mouse line, sscanf %d != 5\n");
+		printf("Invalid mouse line, sscanf %d != 5\n", r);
 		return false;
 	}
 
@@ -217,12 +226,16 @@ static bool process_mouse(char *line, unsigned line_len)
 
 static bool process_version(char *line, unsigned line_len)
 {
+	(void)line;
+	(void)line_len;
 	uart_puts(UART_ID, "version:0\r\n");
 	return true;
 }
 
 static bool process_help(char *line, unsigned line_len)
 {
+	(void)line;
+	(void)line_len;
 	for(unsigned n = 0; process_entries[n].key; ++n) {
 		struct process_entry * entry = &process_entries[n];
 		uart_putc(UART_ID, entry->key);
@@ -253,6 +266,7 @@ static bool process_line(char *line, unsigned line_len)
 		if (entry->key == c)
 			return entry->cb(line, line_len);
 	}
+	return false;
 }
 
 
@@ -290,7 +304,3 @@ void uart_task(void)
 	}
 }
 
-
-void tud_cdc_rx_cb(uint8_t itf)
-{
-}
