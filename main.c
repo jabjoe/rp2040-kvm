@@ -293,8 +293,6 @@ static bool process_line(char *line, unsigned line_len)
 	if (line[1] != ' ')
 		return false;
 
-	unsigned pos = 1;
-
 	switch(c) {
 		case 'K': return process_keyboard(line, line_len);
 		case 'M': return process_mouse(line, line_len);
