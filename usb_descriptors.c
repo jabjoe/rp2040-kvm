@@ -27,8 +27,20 @@
 
 #include "bsp/board.h"
 #include "pico/unique_id.h"
+#include "pico/usb_reset_interface.h"
 #include "tusb.h"
 
+
+/* TUD_RPI_RESET_DESC_LEN and TUD_RPI_RESET_DESCRIPTOR are probably in that usb_reset_interface_device.h header I can't find */
+#ifndef TUD_RPI_RESET_DESC_LEN
+#define TUD_RPI_RESET_DESC_LEN  9
+#endif
+
+#ifndef TUD_RPI_RESET_DESCRIPTOR
+#define TUD_RPI_RESET_DESCRIPTOR(_itfnum, _stridx) \
+  /* Interface */\
+  9, TUSB_DESC_INTERFACE, _itfnum, 0, 0, TUSB_CLASS_VENDOR_SPECIFIC, RESET_INTERFACE_SUBCLASS, RESET_INTERFACE_PROTOCOL, _stridx
+#endif
 
 /* A combination of interfaces must have a unique product id, since PC will save device driver after the first plug.
  * Same VID/PID with different interface e.g MSC (first), then CDC (later) will possibly cause system error on PC.
@@ -55,6 +67,7 @@ enum {
 	STRID_HID,
 	STRID_DESC_CDC_0,
 	STRID_DESC_CDC_0_DATA,
+	STRID_RPI_RESET
 };
 
 // array of pointer to string descriptors
@@ -66,7 +79,8 @@ char const *string_desc_arr[] = {
 	"TinyUSB HID",                 // 4: HID
 	"TinyUSB Debug",               // 5: Debug Serial
 	"TinyUSB Debug Data",          // 6: Debug Serial Data
-	NULL,                          // 7: Serials will use unique ID if possible
+	"RP2040 Reset",                // 7: RP2040 Reset
+	NULL,
 };
 
 
@@ -127,10 +141,13 @@ enum {
 	ITF_NUM_HID,
 	ITF_NUM_CDC_0,
 	ITF_NUM_CDC_0_DATA,
+	ITF_NUM_RPI_RESET,
 	ITF_NUM_TOTAL
 };
 
-#define CONFIG_TOTAL_LEN  (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + CFG_TUD_CDC * TUD_CDC_DESC_LEN)
+static_assert(ITF_NUM_RPI_RESET == PICO_STDIO_USB_RESET_INTERFACE_MS_OS_20_DESCRIPTOR_ITF, "ITF_NUM_RPI_RESET must be equal to the PICO_STDIO_USB_RESET_INTERFACE_MS_OS_20_DESCRIPTOR_ITF set in CMakeLists.txt");
+
+#define CONFIG_TOTAL_LEN  (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + CFG_TUD_CDC * TUD_CDC_DESC_LEN + TUD_RPI_RESET_DESC_LEN)
 
 #define EPNUM_HID   0x83
 
@@ -145,6 +162,7 @@ uint8_t const desc_configuration[] = {
 	// Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval
 	TUD_HID_DESCRIPTOR(ITF_NUM_HID, STRID_HID, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report), EPNUM_HID, CFG_TUD_HID_EP_BUFSIZE, 5),
 	TUD_CDC_DESCRIPTOR(ITF_NUM_CDC_0, STRID_DESC_CDC_0, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN, 64),
+	TUD_RPI_RESET_DESCRIPTOR(ITF_NUM_RPI_RESET, STRID_RPI_RESET),
 };
 
 #if TUD_OPT_HIGH_SPEED

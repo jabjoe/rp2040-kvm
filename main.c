@@ -28,6 +28,8 @@
 #include <string.h>
 #include <ctype.h>
 
+#include <pico/stdio.h>
+
 #include "hardware/gpio.h"
 #include "hardware/uart.h"
 
@@ -89,9 +91,12 @@ int main(void)
 	uart_set_hw_flow(UART_ID, false, false);
 	uart_set_format(UART_ID, DATA_BITS, STOP_BITS, PARITY);
 
+	stdio_init_all();
 
 	// init device stack on configured roothub port
 	tud_init(BOARD_TUD_RHPORT);
+
+	printf("Start main loop\n");
 
 	if (board_init_after_tusb) {
 		board_init_after_tusb();
