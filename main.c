@@ -54,6 +54,26 @@
 
 void uart_task(void);
 
+static bool process_keyboard(char *line, unsigned line_len);
+static bool process_mouse(char *line, unsigned line_len);
+static bool process_version(char *line, unsigned line_len);
+static bool process_help(char *line, unsigned line_len);
+
+struct process_entry
+{
+	char key;
+	bool (*cb)(char *line, unsigned line_len);
+	const char *help;
+};
+
+static struct process_entry process_entries[] = {
+	{'h', process_help, "help"},
+	{'v', process_version, "version"},
+	{'k', process_keyboard, "<modifier> <kc0> <kc1> <kc2> <kc3> <kc4> <kc5>"},
+	{'m', process_mouse,  "<btns> <x> <y> <vert> <hoz>"},
+	{0}
+};
+
 
 
 /*------------- MAIN -------------*/
@@ -148,44 +168,63 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
 
 static bool process_keyboard(char *line, unsigned line_len)
 {
-	/*
-	 * K <modifier> <kc0> <kc1> <kc2> <kc3> <kc4> <kc5>
-	 *
-	 */
 	uint8_t modifier;
 	uint8_t keycode[6];
 
-	int r = sscanf(line, "K %"PRIu8" %"PRIu8" %"PRIu8" %"PRIu8
+	int r = sscanf(line, "k %"PRIu8" %"PRIu8" %"PRIu8" %"PRIu8
 	                               " %"PRIu8" %"PRIu8" %"PRIu8,
 	               &modifier,
 	               &keycode[0],&keycode[1],&keycode[2],
 	               &keycode[3],&keycode[4],&keycode[5]);
 	if (r != 7)
 		return false;
+
+	if (!tud_hid_ready() )
+		return false;
+
 	tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifier, keycode);
 	return true;
 }
 
-
 static bool process_mouse(char *line, unsigned line_len)
 {
-	/*
-	 * M <btns> <x> <y> <vert> <hoz>
-	 *
-	 */
 	uint8_t btns;
 	uint16_t x;
 	uint16_t y;
 	uint8_t vert;
 	uint8_t hoz;
 
-	int r = sscanf(line, "M %"PRIu8" %"PRId16" %"PRId16" %"PRId8" %"PRId8,
+	int r = sscanf(line, "m %"PRIu8" %"PRId16" %"PRId16" %"PRId8" %"PRId8,
 	               &btns, &x, &y, &vert, &hoz);
 	if (r != 5)
 		return false;
+
+	if (!tud_hid_ready() )
+		return false;
+
 	tud_hid_n_abs_mouse_report(REPORT_ID_MOUSE, 0, btns, x, y, vert, hoz);
 	return true;
 }
+
+static bool process_version(char *line, unsigned line_len)
+{
+	uart_puts(UART_ID, "version:0\n");
+	return true;
+}
+
+static bool process_help(char *line, unsigned line_len)
+{
+	for(unsigned n = 0; process_entries[n].key; ++n) {
+		struct process_entry * entry = &process_entries[n];
+		uart_putc(UART_ID, entry->key);
+		uart_puts(UART_ID, " : ");
+		uart_puts(UART_ID, entry->help);
+		uart_puts(UART_ID, "\r\n");
+	}
+	return true;
+}
+
+
 
 
 //--------------------------------------------------------------------+
@@ -195,18 +234,15 @@ static bool process_line(char *line, unsigned line_len)
 {
 	if (!line_len)
 		return false;
-	char c = toupper(line[0]);
+	char c = tolower(line[0]);
 
 	if (line[1] != ' ')
 		return false;
 
-	if (!tud_hid_ready() )
-		return false;
-
-	switch(c) {
-		case 'K': return process_keyboard(line, line_len);
-		case 'M': return process_mouse(line, line_len);
-		default: return false;
+	for(unsigned n = 0; process_entries[n].key; ++n) {
+		struct process_entry * entry = &process_entries[n];
+		if (entry->key == c)
+			return entry->cb(line, line_len);
 	}
 }
 
@@ -222,6 +258,8 @@ void uart_task(void)
 	char c = uart_getc(UART_ID);
 
 	if (c == '\r' || c == '\n') {
+		if (!line_len)
+			return;
 		line[line_len] = 0;
 		if (process_line(line, line_len))
 			uart_puts(UART_ID, "OK\n");
@@ -233,6 +271,7 @@ void uart_task(void)
 		line[line_len++] = c;
 	if (line_len == sizeof(line)) {
 		line_len = 0;
+		uart_puts(UART_ID, "ERROR\n");
 	}
 }
 

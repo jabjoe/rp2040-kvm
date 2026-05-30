@@ -23,9 +23,12 @@
  *
  */
 
-#include "bsp/board_api.h"
-#include "tusb.h"
 #include "usb_descriptors.h"
+
+#include "bsp/board.h"
+#include "pico/unique_id.h"
+#include "tusb.h"
+
 
 /* A combination of interfaces must have a unique product id, since PC will save device driver after the first plug.
  * Same VID/PID with different interface e.g MSC (first), then CDC (later) will possibly cause system error on PC.
@@ -39,6 +42,33 @@
 
 #define USB_VID   0xCafe
 #define USB_BCD   0x0200
+//--------------------------------------------------------------------+
+// String Descriptors
+//--------------------------------------------------------------------+
+
+// String Descriptor Index
+enum {
+	STRID_LANGID = 0,
+	STRID_MANUFACTURER,
+	STRID_PRODUCT,
+	STRID_SERIAL,
+	STRID_HID,
+	STRID_DESC_CDC_0,
+	STRID_DESC_CDC_0_DATA,
+};
+
+// array of pointer to string descriptors
+char const *string_desc_arr[] = {
+	(const char[]) { 0x09, 0x04 }, // 0: is supported language is English (0x0409)
+	"TinyUSB",                     // 1: Manufacturer
+	"TinyUSB KVM",                 // 2: Product
+	""                             // 3: Serial, read from hardware
+	"TinyUSB HID",                 // 4: HID
+	"TinyUSB Debug",               // 5: Debug Serial
+	"TinyUSB Debug Data",          // 6: Debug Serial Data
+	NULL,                          // 7: Serials will use unique ID if possible
+};
+
 
 //--------------------------------------------------------------------+
 // Device Descriptors
@@ -47,21 +77,22 @@ tusb_desc_device_t const desc_device = {
 	.bLength            = sizeof(tusb_desc_device_t),
 	.bDescriptorType    = TUSB_DESC_DEVICE,
 	.bcdUSB             = USB_BCD,
-	.bDeviceClass       = 0x00,
-	.bDeviceSubClass    = 0x00,
-	.bDeviceProtocol    = 0x00,
+	.bDeviceClass       = TUSB_CLASS_MISC,
+	.bDeviceSubClass    = MISC_SUBCLASS_COMMON,
+	.bDeviceProtocol    = MISC_PROTOCOL_IAD,
 	.bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
 
 	.idVendor           = USB_VID,
 	.idProduct          = USB_PID,
 	.bcdDevice          = 0x0100,
 
-	.iManufacturer      = 0x01,
-	.iProduct           = 0x02,
-	.iSerialNumber      = 0x03,
+	.iManufacturer      = STRID_MANUFACTURER,
+	.iProduct           = STRID_PRODUCT,
+	.iSerialNumber      = STRID_SERIAL,
 
 	.bNumConfigurations = 0x01
 };
+
 
 // Invoked when received GET DEVICE DESCRIPTOR
 // Application return pointer to descriptor
@@ -94,19 +125,26 @@ uint8_t const * tud_hid_descriptor_report_cb(uint8_t instance)
 
 enum {
 	ITF_NUM_HID,
+	ITF_NUM_CDC_0,
+	ITF_NUM_CDC_0_DATA,
 	ITF_NUM_TOTAL
 };
 
-#define  CONFIG_TOTAL_LEN  (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN)
+#define CONFIG_TOTAL_LEN  (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + CFG_TUD_CDC * TUD_CDC_DESC_LEN)
 
-#define EPNUM_HID   0x81
+#define EPNUM_HID   0x83
+
+#define EPNUM_CDC_0_NOTIF 0x81  // Endpoint 2: CDC serial port for ESP32 console, control
+#define EPNUM_CDC_0_OUT   0x02  // Endpoint 3: CDC serial port for ESP32 console, data
+#define EPNUM_CDC_0_IN    0x82
 
 uint8_t const desc_configuration[] = {
 	// Config number, interface count, string index, total length, attribute, power in mA
 	TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
 
 	// Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval
-	TUD_HID_DESCRIPTOR(ITF_NUM_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report), EPNUM_HID, CFG_TUD_HID_EP_BUFSIZE, 5)
+	TUD_HID_DESCRIPTOR(ITF_NUM_HID, STRID_HID, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report), EPNUM_HID, CFG_TUD_HID_EP_BUFSIZE, 5),
+	TUD_CDC_DESCRIPTOR(ITF_NUM_CDC_0, STRID_DESC_CDC_0, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN, 64),
 };
 
 #if TUD_OPT_HIGH_SPEED
@@ -166,26 +204,6 @@ uint8_t const * tud_descriptor_configuration_cb(uint8_t index)
 	// This example use the same configuration for both high and full speed mode
 	return desc_configuration;
 }
-
-//--------------------------------------------------------------------+
-// String Descriptors
-//--------------------------------------------------------------------+
-
-// String Descriptor Index
-enum {
-	STRID_LANGID = 0,
-	STRID_MANUFACTURER,
-	STRID_PRODUCT,
-	STRID_SERIAL,
-};
-
-// array of pointer to string descriptors
-char const *string_desc_arr[] = {
-	(const char[]) { 0x09, 0x04 }, // 0: is supported language is English (0x0409)
-	"TinyUSB",                     // 1: Manufacturer
-	"TinyUSB Device",              // 2: Product
-	NULL,                          // 3: Serials will use unique ID if possible
-};
 
 static uint16_t _desc_str[32 + 1];
 
