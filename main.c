@@ -28,7 +28,7 @@
 #include <string.h>
 #include <ctype.h>
 
-#include <pico/stdio.h>
+#include <pico/stdio_usb.h>
 
 #include "hardware/gpio.h"
 #include "hardware/uart.h"
@@ -91,7 +91,7 @@ int main(void)
 	uart_set_hw_flow(UART_ID, false, false);
 	uart_set_format(UART_ID, DATA_BITS, STOP_BITS, PARITY);
 
-	stdio_init_all();
+	stdio_usb_init();
 
 	// init device stack on configured roothub port
 	tud_init(BOARD_TUD_RHPORT);
@@ -181,8 +181,10 @@ static bool process_keyboard(char *line, unsigned line_len)
 	               &modifier,
 	               &keycode[0],&keycode[1],&keycode[2],
 	               &keycode[3],&keycode[4],&keycode[5]);
-	if (r != 7)
+	if (r != 7) {
+		printf("Invalid keyboard line, sscanf %d != 7\n");
 		return false;
+	}
 
 	if (!tud_hid_ready() )
 		return false;
@@ -201,8 +203,10 @@ static bool process_mouse(char *line, unsigned line_len)
 
 	int r = sscanf(line, "m %"PRIu8" %"PRId16" %"PRId16" %"PRId8" %"PRId8,
 	               &btns, &x, &y, &vert, &hoz);
-	if (r != 5)
+	if (r != 5) {
+		printf("Invalid mouse line, sscanf %d != 5\n");
 		return false;
+	}
 
 	if (!tud_hid_ready() )
 		return false;
@@ -213,7 +217,7 @@ static bool process_mouse(char *line, unsigned line_len)
 
 static bool process_version(char *line, unsigned line_len)
 {
-	uart_puts(UART_ID, "version:0\n");
+	uart_puts(UART_ID, "version:0\r\n");
 	return true;
 }
 
@@ -241,7 +245,7 @@ static bool process_line(char *line, unsigned line_len)
 		return false;
 	char c = tolower(line[0]);
 
-	if (line[1] != ' ')
+	if (line[1] != ' ' && line[1])
 		return false;
 
 	for(unsigned n = 0; process_entries[n].key; ++n) {
@@ -260,16 +264,22 @@ void uart_task(void)
 	if (!uart_is_readable(UART_ID))
 		return;
 
+	static bool led_on = true;
+
+	board_led_write(led_on);
+	led_on = !led_on;
+
 	char c = uart_getc(UART_ID);
 
 	if (c == '\r' || c == '\n') {
 		if (!line_len)
 			return;
 		line[line_len] = 0;
+		printf("line: \"%s\"\n", line);
 		if (process_line(line, line_len))
-			uart_puts(UART_ID, "OK\n");
+			uart_puts(UART_ID, "OK\r\n");
 		else
-			uart_puts(UART_ID, "ERROR\n");
+			uart_puts(UART_ID, "ERROR\r\n");
 		line_len = 0;
 	}
 	else
@@ -281,3 +291,6 @@ void uart_task(void)
 }
 
 
+void tud_cdc_rx_cb(uint8_t itf)
+{
+}
