@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include <inttypes.h>
 
 #include <pico/stdio_usb.h>
 
@@ -178,49 +179,64 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
 
 static bool process_keyboard(char *line, unsigned line_len)
 {
+	uint16_t tmp[7];
 	uint8_t modifier;
 	uint8_t keycode[6];
 
+	(void)line;
 	(void)line_len;
 
-	int r = sscanf(line, "k %"PRIu8" %"PRIu8" %"PRIu8" %"PRIu8
-	                               " %"PRIu8" %"PRIu8" %"PRIu8,
-	               &modifier,
-	               &keycode[0],&keycode[1],&keycode[2],
-	               &keycode[3],&keycode[4],&keycode[5]);
+	int r = sscanf(line, "k %"SCNu16" %"SCNu16" %"SCNu16" %"SCNu16
+	                               " %"SCNu16" %"SCNu16" %"SCNu16,
+	               &tmp[0],
+	               &tmp[1],&tmp[2],&tmp[3],
+	               &tmp[4],&tmp[5],&tmp[6]);
 	if (r != 7) {
 		printf("Invalid keyboard line, sscanf %d != 7\n", r);
 		return false;
 	}
 
-	if (!tud_hid_ready() )
-		return false;
+	for(unsigned n = 0; n < 7; n++)
+		if (tmp[n] > 255) {
+			printf("Invalid keyboard line values.\n");
+			return false;
+		}
+	modifier = tmp[0];
+	for(unsigned n = 0; n < 6; n++)
+		keycode[n] = tmp[n+1];
 
-	tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifier, keycode);
+	if (tud_hid_ready() )
+		tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifier, keycode);
 	return true;
 }
 
 static bool process_mouse(char *line, unsigned line_len)
 {
-	uint8_t btns;
-	uint16_t x;
-	uint16_t y;
-	uint8_t vert;
-	uint8_t hoz;
+	/* Newlib doesn't support byte reading with sscanf, outside c99.*/
+	uint8_t btns, vert, hoz;
+	uint16_t btns_, vert_, hoz_;
+	uint16_t x, y;
 
 	(void)line_len;
 
-	int r = sscanf(line, "m %"PRIu8" %"PRId16" %"PRId16" %"PRId8" %"PRId8,
-	               &btns, &x, &y, &vert, &hoz);
+	int r = sscanf(line, "m %"SCNu16" %"SCNu16" %"SCNu16" %"SCNu16" %"SCNu16,
+	               &btns_, &x, &y, &vert_, &hoz_);
 	if (r != 5) {
 		printf("Invalid mouse line, sscanf %d != 5\n", r);
 		return false;
 	}
 
-	if (!tud_hid_ready() )
+	if(btns_ > 255 || vert_ > 255 || hoz_ > 255) {
+		printf("Invalid mouse line values\n");
 		return false;
+	}
 
-	tud_hid_n_abs_mouse_report(REPORT_ID_MOUSE, 0, btns, x, y, vert, hoz);
+	btns = btns_;
+	vert = vert_;
+	hoz = hoz_;
+
+	if (tud_hid_ready() )
+		tud_hid_n_abs_mouse_report(REPORT_ID_MOUSE, 0, btns, x, y, vert, hoz);
 	return true;
 }
 
