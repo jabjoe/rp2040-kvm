@@ -75,7 +75,7 @@ char const *string_desc_arr[] = {
 	(const char[]) { 0x09, 0x04 }, // 0: is supported language is English (0x0409)
 	"TinyUSB",                     // 1: Manufacturer
 	"TinyUSB KVM",                 // 2: Product
-	""                             // 3: Serial, read from hardware
+	NULL,                          // 3: Serial, read from hardware
 	"TinyUSB HID",                 // 4: HID
 	"TinyUSB Debug",               // 5: Debug Serial
 	"TinyUSB Debug Data",          // 6: Debug Serial Data
