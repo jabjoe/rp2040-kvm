@@ -237,7 +237,7 @@ static bool process_mouse(char *line, unsigned line_len)
 	vert = vert_;
 	hoz = hoz_;
 
-	if (tud_hid_ready() && !tud_hid_n_abs_mouse_report(REPORT_ID_MOUSE, 0, btns, x, y, vert, hoz)) {
+	if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, btns, x, y, vert, hoz)) {
 		printf("Failed to report mouse.\r\n");
 		return false;
 	}
