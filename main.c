@@ -72,8 +72,26 @@ struct process_entry
 static struct process_entry process_entries[] = {
 	{'h', process_help, "help"},
 	{'v', process_version, "version"},
-	{'k', process_keyboard, "<modifier> <kc0> <kc1> <kc2> <kc3> <kc4> <kc5>"},
-	{'m', process_mouse,  "<btns> <x> <y> <vert> <hoz>"},
+	{'k', process_keyboard,
+	"<modifier> <kc0> <kc1> <kc2> <kc3> <kc4> <kc5>\r\n\
+	<kc1>-<kc5> are HID key codes.\r\n\
+	<modifer> Bit Flags:\r\n\
+	0 LEFT CTRL\r\n\
+	1 LEFT SHIFT\r\n\
+	2 LEFT ALT\r\n\
+	3 LEFT GUI\r\n\
+	4 RIGHT CTRL\r\n\
+	5 RIGHT SHIFT\r\n\
+	6 RIGHT ALT\r\n\
+	7 RIGHT GUI"},
+	{'m', process_mouse,  "<btns> <x> <y> <vert> <hoz>\r\n\
+	<btns> Bits Flags:\r\n\
+	0 Button-1\r\n\
+	1 Button-2\r\n\
+	2 Button-3\r\n\
+	<x> & <y> are absolute positions\r\n\
+	<vert> is vertical scroll wheel\r\n\
+	<hoz> is horizontal scroll wheel"},
 	{0}
 };
 
