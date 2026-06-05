@@ -97,7 +97,7 @@ int main(void)
 	// init device stack on configured roothub port
 	tud_init(BOARD_TUD_RHPORT);
 
-	printf("Start main loop\n");
+	printf("Start main loop\r\n");
 
 	if (board_init_after_tusb) {
 		board_init_after_tusb();
@@ -192,21 +192,23 @@ static bool process_keyboard(char *line, unsigned line_len)
 	               &tmp[1],&tmp[2],&tmp[3],
 	               &tmp[4],&tmp[5],&tmp[6]);
 	if (r != 7) {
-		printf("Invalid keyboard line, sscanf %d != 7\n", r);
+		printf("Invalid keyboard line, sscanf %d != 7\r\n", r);
 		return false;
 	}
 
 	for(unsigned n = 0; n < 7; n++)
 		if (tmp[n] > 255) {
-			printf("Invalid keyboard line values.\n");
+			printf("Invalid keyboard line values.\r\n");
 			return false;
 		}
 	modifier = tmp[0];
 	for(unsigned n = 0; n < 6; n++)
 		keycode[n] = tmp[n+1];
 
-	if (tud_hid_ready() )
-		tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifier, keycode);
+	if (tud_hid_ready() && !tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifier, keycode)) {
+		printf("Failed to report keyboard.\r\n");
+		return false;
+	}
 	return true;
 }
 
@@ -222,12 +224,12 @@ static bool process_mouse(char *line, unsigned line_len)
 	int r = sscanf(line, "m %"SCNu16" %"SCNu16" %"SCNu16" %"SCNu16" %"SCNu16,
 	               &btns_, &x, &y, &vert_, &hoz_);
 	if (r != 5) {
-		printf("Invalid mouse line, sscanf %d != 5\n", r);
+		printf("Invalid mouse line, sscanf %d != 5\r\n", r);
 		return false;
 	}
 
 	if(btns_ > 255 || vert_ > 255 || hoz_ > 255) {
-		printf("Invalid mouse line values\n");
+		printf("Invalid mouse line values\r\n");
 		return false;
 	}
 
@@ -235,8 +237,10 @@ static bool process_mouse(char *line, unsigned line_len)
 	vert = vert_;
 	hoz = hoz_;
 
-	if (tud_hid_ready() )
-		tud_hid_n_abs_mouse_report(REPORT_ID_MOUSE, 0, btns, x, y, vert, hoz);
+	if (tud_hid_ready() && !tud_hid_n_abs_mouse_report(REPORT_ID_MOUSE, 0, btns, x, y, vert, hoz)) {
+		printf("Failed to report mouse.\r\n");
+		return false;
+	}
 	return true;
 }
 
@@ -305,7 +309,7 @@ void uart_task(void)
 		if (!line_len)
 			return;
 		line[line_len] = 0;
-		printf("line: \"%s\"\n", line);
+		printf("line: \"%s\"\r\n", line);
 		if (process_line(line, line_len))
 			uart_puts(UART_ID, "OK\r\n");
 		else
@@ -316,7 +320,8 @@ void uart_task(void)
 		line[line_len++] = c;
 	if (line_len == sizeof(line)) {
 		line_len = 0;
-		uart_puts(UART_ID, "ERROR\n");
+		uart_puts(UART_ID, "ERROR\r\n");
 	}
 }
+
 
