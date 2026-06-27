@@ -93,9 +93,9 @@ static struct process_entry process_entries[] = {
 	<x> & <y> are absolute positions\r\n\
 	<vert> is vertical scroll wheel\r\n\
 	<hoz> is horizontal scroll wheel"},
-	{'b', process_binary, "<u8:type>\r\n
-	type 1 is keyboard: <u8:modifer><u8:kc0>-<u8:kc5>\r\n
-	type 2 is mouse: <u8:btns><u16:x><u16:y><u8:vert><u8:hoz> \r\n"},
+	{'b', process_binary, "<u8:type>\r\n\
+	type 1 is keyboard: <u8:modifer><u8:kc0>-<u8:kc5>\r\n\
+	type 2 is mouse: <u8:btns><u16:x><u16:y><u8:vert><u8:hoz>"},
 	{0}
 };
 
@@ -275,7 +275,7 @@ static bool process_binary(char *data, unsigned len)
 	uint8_t type = *(uint8_t*)&data[0];
 	if (type == 1) {
 		uint8_t * p = (uint8_t*)data;
-		printf("Binary keyboard.\r\n)";
+		printf("Binary keyboard.\r\n");
 		if (tud_hid_ready() && !tud_hid_keyboard_report(REPORT_ID_KEYBOARD, p[1], &p[2])) {
 			printf("Failed to report keyboard.\r\n");
 			return false;
@@ -284,9 +284,9 @@ static bool process_binary(char *data, unsigned len)
 	}
 	if (type == 2) {
 		uint8_t * p = (uint8_t*)data;
-		printf("Binary mouse.\r\n)";
+		printf("Binary mouse.\r\n");
 
-		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16*)&p[2], *(uint16*)&p[4], p[5], p[6])) {
+		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16_t*)&p[2], *(uint16_t*)&p[4], p[5], p[6])) {
 			printf("Failed to report mouse.\r\n");
 			return false;
 		}
@@ -371,7 +371,7 @@ void uart_task(void)
 	}
 
 	if (!line_len && c == 'b') {
-		bin_len = 0;
+		is_bin = true;
 		return;
 	}
 
