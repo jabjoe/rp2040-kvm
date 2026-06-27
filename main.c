@@ -268,13 +268,13 @@ static bool process_mouse(char *line, unsigned line_len)
 
 static bool process_binary(char *data, unsigned len)
 {
-	if (len != 7) {
+	if (len != 8) {
 		printf("Bad binary length.\r\n");
 		return 0;
 	}
-	uint8_t type = *(uint8_t*)&data[0];
+	uint8_t * p = (uint8_t*)data;
+	uint8_t type = p[0];
 	if (type == 1) {
-		uint8_t * p = (uint8_t*)data;
 		printf("Binary keyboard.\r\n");
 		if (tud_hid_ready() && !tud_hid_keyboard_report(REPORT_ID_KEYBOARD, p[1], &p[2])) {
 			printf("Failed to report keyboard.\r\n");
@@ -283,9 +283,7 @@ static bool process_binary(char *data, unsigned len)
 		return true;
 	}
 	if (type == 2) {
-		uint8_t * p = (uint8_t*)data;
 		printf("Binary mouse.\r\n");
-
 		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16_t*)&p[2], *(uint16_t*)&p[4], p[5], p[6])) {
 			printf("Failed to report mouse.\r\n");
 			return false;
