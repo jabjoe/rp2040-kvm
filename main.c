@@ -298,7 +298,7 @@ static bool process_version(char *line, unsigned line_len)
 {
 	(void)line;
 	(void)line_len;
-	uart_puts(UART_ID, "version:0\r\n");
+	uart_puts(UART_ID, "version:1\r\n");
 	return true;
 }
 
