@@ -284,7 +284,7 @@ static bool process_binary(char *data, unsigned len)
 	}
 	if (type == 2) {
 		printf("Binary mouse.\r\n");
-		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16_t*)&p[2], *(uint16_t*)&p[4], p[5], p[6])) {
+		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16_t*)&p[2], *(uint16_t*)&p[4], p[6], p[7])) {
 			printf("Failed to report mouse.\r\n");
 			return false;
 		}
@@ -358,7 +358,7 @@ void uart_task(void)
 
 	if (is_bin) {
 		line[line_len++] = c;
-		if ((int)line_len == 7) {
+		if ((int)line_len == 8) {
 			if (process_binary(line, line_len))
 				uart_puts(UART_ID, "OK\r\n");
 			else
@@ -369,6 +369,7 @@ void uart_task(void)
 	}
 
 	if (!line_len && c == 'b') {
+		printf("Binary message\r\n");
 		is_bin = true;
 		return;
 	}
