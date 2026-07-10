@@ -54,6 +54,8 @@
 #define UART_TX_PIN 0
 #define UART_RX_PIN 1
 
+#define BINKEYBOARD 1
+#define BINMOUSE 2
 
 void uart_task(void);
 
@@ -274,7 +276,7 @@ static bool process_binary(char *data, unsigned len)
 	}
 	uint8_t * p = (uint8_t*)data;
 	uint8_t type = p[0];
-	if (type == 1) {
+	if (type == BINKEYBOARD) {
 		printf("Binary keyboard.\r\n");
 		if (tud_hid_ready() && !tud_hid_keyboard_report(REPORT_ID_KEYBOARD, p[1], &p[2])) {
 			printf("Failed to report keyboard.\r\n");
@@ -282,7 +284,7 @@ static bool process_binary(char *data, unsigned len)
 		}
 		return true;
 	}
-	if (type == 2) {
+	if (type == BINMOUSE) {
 		printf("Binary mouse.\r\n");
 		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16_t*)&p[2], *(uint16_t*)&p[4], p[6], p[7])) {
 			printf("Failed to report mouse.\r\n");
@@ -290,7 +292,7 @@ static bool process_binary(char *data, unsigned len)
 		}
 		return true;
 	}
-	printf("Unknown type.\r\n");
+	printf("Unknown type : %u\r\n", (unsigned)type);
 	return false;
 }
 
@@ -364,6 +366,7 @@ void uart_task(void)
 			else
 				uart_puts(UART_ID, "ERROR\r\n");
 			line_len = 0;
+			is_bin = false;
 		}
 		return;
 	}
