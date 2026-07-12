@@ -54,11 +54,14 @@
 #define UART_TX_PIN 0
 #define UART_RX_PIN 1
 
+#define BINKEYBOARD 1
+#define BINMOUSE 2
 
 void uart_task(void);
 
 static bool process_keyboard(char *line, unsigned line_len);
 static bool process_mouse(char *line, unsigned line_len);
+static bool process_binary(char *line, unsigned line_len);
 static bool process_version(char *line, unsigned line_len);
 static bool process_help(char *line, unsigned line_len);
 
@@ -92,6 +95,9 @@ static struct process_entry process_entries[] = {
 	<x> & <y> are absolute positions\r\n\
 	<vert> is vertical scroll wheel\r\n\
 	<hoz> is horizontal scroll wheel"},
+	{'b', process_binary, "<u8:type>\r\n\
+	type 1 is keyboard: <u8:modifer><u8:kc0>-<u8:kc5>\r\n\
+	type 2 is mouse: <u8:btns><u16:x><u16:y><u8:vert><u8:hoz>"},
 	{0}
 };
 
@@ -262,11 +268,39 @@ static bool process_mouse(char *line, unsigned line_len)
 	return true;
 }
 
+static bool process_binary(char *data, unsigned len)
+{
+	if (len != 8) {
+		printf("Bad binary length.\r\n");
+		return 0;
+	}
+	uint8_t * p = (uint8_t*)data;
+	uint8_t type = p[0];
+	if (type == BINKEYBOARD) {
+		printf("Binary keyboard.\r\n");
+		if (tud_hid_ready() && !tud_hid_keyboard_report(REPORT_ID_KEYBOARD, p[1], &p[2])) {
+			printf("Failed to report keyboard.\r\n");
+			return false;
+		}
+		return true;
+	}
+	if (type == BINMOUSE) {
+		printf("Binary mouse.\r\n");
+		if (tud_hid_ready() && !tud_hid_abs_mouse_report(REPORT_ID_MOUSE, p[1], *(uint16_t*)&p[2], *(uint16_t*)&p[4], p[6], p[7])) {
+			printf("Failed to report mouse.\r\n");
+			return false;
+		}
+		return true;
+	}
+	printf("Unknown type : %u\r\n", (unsigned)type);
+	return false;
+}
+
 static bool process_version(char *line, unsigned line_len)
 {
 	(void)line;
 	(void)line_len;
-	uart_puts(UART_ID, "version:0\r\n");
+	uart_puts(UART_ID, "version:1\r\n");
 	return true;
 }
 
@@ -312,6 +346,7 @@ void uart_task(void)
 {
 	static char line[1024];
 	static unsigned line_len = 0;
+	static bool is_bin = false;
 
 	if (!uart_is_readable(UART_ID))
 		return;
@@ -322,6 +357,25 @@ void uart_task(void)
 	led_on = !led_on;
 
 	char c = uart_getc(UART_ID);
+
+	if (is_bin) {
+		line[line_len++] = c;
+		if ((int)line_len == 8) {
+			if (process_binary(line, line_len))
+				uart_puts(UART_ID, "OK\r\n");
+			else
+				uart_puts(UART_ID, "ERROR\r\n");
+			line_len = 0;
+			is_bin = false;
+		}
+		return;
+	}
+
+	if (!line_len && c == 'b') {
+		printf("Binary message\r\n");
+		is_bin = true;
+		return;
+	}
 
 	if (c == '\r' || c == '\n') {
 		if (!line_len)
