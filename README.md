@@ -28,3 +28,4 @@ If you do 'h' and press enter you get the help:
             <hoz> is horizontal scroll wheel
 
 There is also a debug virtual UART over the USB for debug messages.
+There is an optional binary protocol, but testing shows it is kind of pointless.
